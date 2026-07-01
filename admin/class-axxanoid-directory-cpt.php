@@ -498,6 +498,18 @@ class Axxanoid_Directory_CPT {
 		$options = get_option( 'axxanoid_directory_settings', array() );
 		$keywords_string = isset( $options['scrape_keywords'] ) ? $options['scrape_keywords'] : 'smoke shop, vape shop';
 		$keywords = array_filter( array_map( 'trim', explode( ',', $keywords_string ) ) );
+		// Check if US limit is active (default is '1' / true)
+		$limit_us_only = isset( $options['limit_scrape_us_only'] ) ? $options['limit_scrape_us_only'] : '1';
+		$us_states = array(
+			'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 
+			'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 
+			'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 
+			'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 
+			'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 
+			'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 
+			'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 
+			'Wisconsin', 'Wyoming'
+		);
 
 		// Get all defined locations
 		$locations = get_terms( array( 'taxonomy' => 'directory_location', 'hide_empty' => false ) );
@@ -520,11 +532,21 @@ class Axxanoid_Directory_CPT {
 			if ( $loc->parent > 0 ) {
 				// It's a Child (City). Append the Parent (State). -> e.g., "Tacoma, WA"
 				$parent_name = isset( $term_dictionary[ $loc->parent ] ) ? $term_dictionary[ $loc->parent ] : '';
+
+				// Filter if US only setting is turned on
+				if ( $limit_us_only === '1' && ! in_array( $parent_name, $us_states ) ) {
+					continue;
+				}
+
 				$location_names[] = $loc->name . ', ' . $parent_name;
 			} else {
 				// It's a Top-Level term. Only include it if it has NO children 
 				// (This prevents searching broadly for "WA", but allows flat "Seattle, WA" manual entries)
 				if ( ! in_array( $loc->term_id, $parent_ids ) ) {
+					// Filter if US only setting is turned on
+					if ( $limit_us_only === '1' && ! in_array( $loc->name, $us_states ) ) {
+						continue;
+					}
 					$location_names[] = $loc->name;
 				}
 			}

@@ -126,15 +126,27 @@ class Axxanoid_Directory_Settings {
 			) 
 		);
 
-		// // SECTION Email Templates
+		add_settings_field( 
+			'limit_scrape_us_only', 
+			'Limit Scrape to US Only', 
+			array( $this, 'render_checkbox_field' ), 
+			'axxanoid-directory-settings', 
+			'axxanoid_directory_url_section', 
+			array( 
+				'key' => 'limit_scrape_us_only', 
+				'default' => '1',
+				'desc'    => 'If enabled, the scraper will only target locations within the 50 US states.'
+			)
+		);
+
+		// SECTION Email Templates
 		add_settings_section( 
 			'axxanoid_directory_email_section',
 			__( 'Automated Email Templates', 'axxanoid-directory' ), 
 			array( $this, 'render_email_description' ), 
 			'axxanoid-directory-settings' 
 		);
-
-		// 10-Day Warning
+		// 10-Day Warning Paid
 		add_settings_field( 
 			'email_10day_subject', 
 			'10-Day Reminder Subject', 
@@ -146,7 +158,6 @@ class Axxanoid_Directory_Settings {
 				'default' => 'Action Required: Your Directory Listing is Expiring' 
 			) 
 		);
-
 		add_settings_field( 
 			'email_10day_body', 
 			'10-Day Reminder Body', 
@@ -158,8 +169,7 @@ class Axxanoid_Directory_Settings {
 				'default' => "Hi [business_name],\n\nYour 'The Connect' status expires on [expiration_date]. Since you are a founding member, your locked-in renewal rate is just $[locked_price] (the current market rate is $[current_market_price]).\n\nDon't lose your spot at the top of the search results. Use the link below to renew your grandfathered rate now:\n\n[checkout_url]" 
 			) 
 		);
-
-		// 2-Day Warning
+		// 2-Day Warning Paid
 		add_settings_field( 
 			'email_2day_subject', 
 			'2-Day Final Notice Subject', 
@@ -171,7 +181,6 @@ class Axxanoid_Directory_Settings {
 				'default' => 'FINAL NOTICE: You are about to lose your grandfathered rate.' 
 			)
 		);
-
 		add_settings_field( 
 			'email_2day_body', 
 			'2-Day Final Notice Body', 
@@ -183,7 +192,6 @@ class Axxanoid_Directory_Settings {
 				'default' => "Hi [business_name],\n\nThis is your final notice. Your listing expires in 48 hours on [expiration_date].\n\nIf your listing lapses to 'Free' status, you will permanently lose your $[locked_price] locked-in rate. To reinstate your 'The Connect' badge later, you will have to pay the current market rate of $[current_market_price].\n\nRenew now to secure your spot:\n[checkout_url]" 
 			) 
 		);
-
 		// Free Trial Expiring Warnings
 		add_settings_field( 
 			'email_trial_10day_subject', 
@@ -276,6 +284,21 @@ class Axxanoid_Directory_Settings {
 		}
 	}
 
+	public function render_checkbox_field( $args ) {
+		$options = get_option( self::OPTION_NAME, array() );
+		$value   = isset( $options[ $args['key'] ] ) ? $options[ $args['key'] ] : $args['default'];
+
+		printf(
+			'<input type="checkbox" name="%1$s[%2$s]" id="%2$s" value="1" %3$s />',
+			esc_attr( self::OPTION_NAME ),
+			esc_attr( $args['key'] ),
+			checked( 1, $value, false )
+		);
+		if ( isset( $args['desc'] ) ) {
+			echo '<p class="description">' . wp_kses_post( $args['desc'] ) . '</p>';
+		}
+	}
+
 	/**
 	 * Get the saved category to tag mappings.
 	 * @return array The mapping of category IDs to arrays of tag names.
@@ -335,6 +358,7 @@ class Axxanoid_Directory_Settings {
 		if ( isset( $input['email_trial_2day_body'] ) ) {
 			$sanitized_input['email_trial_2day_body'] = wp_kses_post( $input['email_trial_2day_body'] );
 		}
+		$sanitized_input['limit_scrape_us_only'] = isset( $input['limit_scrape_us_only'] ) ? '1' : '0';
 				
 		return $sanitized_input;
 	}
