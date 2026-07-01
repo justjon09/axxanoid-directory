@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Axxanoid Directory Documentation</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; margin: 20px; background-color: #f8fafc; color: #334155; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        h1, h2, h3 { color: #0f172a; margin-top: 1.5em; }
+        h1 { border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+        h2 { border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+        code { background-color: #f1f5f9; color: #db2777; padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.9em; }
+        pre { background-color: #1e293b; color: #f8fafc; padding: 15px; border-radius: 6px; overflow-x: auto; font-size: 0.9em; }
+        pre code { background-color: transparent; color: inherit; padding: 0; }
+        ul, ol { margin-left: 20px; }
+        li { margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; margin-top: 10px; }
+        table, th, td { border: 1px solid #cbd5e1; }
+        th, td { padding: 12px; text-align: left; }
+        th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+        .callout { background-color: #eff6ff; border-left: 4px solid #3b82f6; padding: 15px; margin: 20px 0; border-radius: 0 4px 4px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Axxanoid Directory: Developer Documentation</h1>
+
+        <p>The Axxanoid Directory is a highly customized, data-driven B2B lead generation tool. It is engineered to securely receive automated payloads via the WP REST API, render a standalone "Canvas" UI decoupled from the active theme, execute silent analytics tracking, and manage its own native renewal and dunning engine.</p>
+
+        <h2>Table of Contents</h2>
+        <ul>
+            <li><a href="#architecture">1. Architectural Overview</a></li>
+            <li><a href="#schema">2. Database Schema</a></li>
+            <li><a href="#routing">3. Routing & Canvas Templates</a></li>
+            <li><a href="#ajax">4. AJAX API Endpoints & Analytics</a></li>
+            <li><a href="#math">5. The "Stoner Math" Algorithm</a></li>
+            <li><a href="#matrix">6. Scraper Matrix</a></li>
+            <li><a href="#dunning">7. The Automated Dunning & Renewal Engine</a></li>
+        </ul>
+
+        <h2 id="architecture">1. Architectural Overview</h2>
+        <p>The plugin is built on an object-oriented Axxanoid Core pattern. It strictly separates concerns into backend registration (<code>admin/</code>), public display interception (<code>public/</code>), dynamic API handling (<code>public/class-axxanoid-directory-ajax.php</code>), and automated cron events (<code>admin/class-axxanoid-directory-cron.php</code>). All assets and template partials are loaded exclusively when directory endpoints are hit to prevent global site bloat.</p>
+
+        <h2 id="schema">2. Database Schema</h2>
+        <p>The system is built on a single Custom Post Type (<code>axxanoid_directory_listing</code>) heavily augmented by post meta.</p>
+        <h3>Taxonomies</h3>
+        <ul>
+            <li><code>directory_location</code>: Hierarchical (e.g., Washington > Seattle).</li>
+            <li><code>directory_category</code>: Hierarchical (e.g., Dispensary, Headshop). Features a <code>default_image_url</code> meta field used as a frontend fallback if a listing lacks a Google Photo.</li>
+        </ul>
+
+        <h3>Custom Meta Fields (Exposed to REST API)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Meta Key</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td><code>street_address</code></td><td>String</td><td>Physical location, dynamically converted to Google Maps query.</td></tr>
+                <tr><td><code>website_url</code></td><td>String</td><td>Outbound link to the business.</td></tr>
+                <tr><td><code>google_rating</code></td><td>Float</td><td>Base scraped rating from Google My Business.</td></tr>
+                <tr><td><code>listing_status</code></td><td>String</td><td>'Free' or 'Premium'. Dictates array sorting and CTA visibility.</td></tr>
+                <tr><td><code>contact_email</code></td><td>String</td><td>Target email for the Horus automation script and Cron renewal engine.</td></tr>
+                <tr><td><code>email_sent_date</code></td><td>String</td><td>Timestamp tracking when the initial verification pitch was sent.</td></tr>
+                <tr><td><code>as_rating_total</code> / <code>_count</code></td><td>Numeric</td><td>Aggregate math variables for community votes.</td></tr>
+                <tr><td><code>listing_views</code> / <code>outbound_clicks</code></td><td>Integer</td><td>Analytics counters incremented via silent AJAX requests.</td></tr>
+                <tr><td><code>premium_expiration_date</code></td><td>String</td><td>YYYY-MM-DD. Checked daily by the Cron engine.</td></tr>
+                <tr><td><code>locked_in_price</code></td><td>String</td><td>The grandfathered rate used to generate email copy.</td></tr>
+                <tr><td><code>locked_in_product_id</code></td><td>String</td><td>The specific WooCommerce Product ID used to generate the renewal cart link.</td></tr>
+            </tbody>
+        </table>
+        <h3>REST API Integration & Payload Mapping</h3>
+        <p>When injecting new listings via the automated Python script, send a POST request to <code>/wp-json/wp/v2/axx_dir_listing</code>. The AI-generated description must be mapped to the standard WordPress <code>content</code> key.</p>
+        <div class="callout">
+            <strong>Example JSON Payload:</strong>
+            <pre><code>{
+                "title": "Test Glass Shop",
+                "content": "This AI-generated text will appear under the 'About' section on the frontend.",
+                "status": "publish",
+                "directory_location": [12], /* Array of Term IDs */
+                "directory_category": [5],  /* Array of Term IDs */
+                "meta": {
+                    "google_rating": 4.5,
+                    "street_address": "123 Main St",
+                    "contact_email": "owner@shop.com"
+                }
+            }</code></pre>
+        </div>
+
+        <h2 id="routing">3. Routing & Canvas Templates</h2>
+        <p>To prevent the directory's B2B interface from clashing with the primary e-commerce storefront, the plugin utilizes a <strong>Canvas Interception Strategy</strong>.</p>
+        <p>The <code>Axxanoid_Directory_Layout</code> class hooks into <code>template_include</code>. When a user requests the directory base slug, the plugin bypasses the active theme's <code>archive.php</code> and <code>single.php</code> files, loading its internal templates instead. Crucially, these internal templates still call <code>wp_head()</code> and <code>wp_footer()</code> to ensure Rank Math, Google Analytics, and the REST API function compatibility.</p>
+
+        <h2 id="ajax">4. AJAX API Endpoints & Analytics</h2>
+        <p>The frontend relies on <code>admin-ajax.php</code> for high-performance interactions, seamless checkout handoffs, and secure data submissions.</p>
+        <ul>
+            <li><strong>Action:</strong> <code>axx_filter_directory</code> - Returns a parsed HTML buffer of the grid partial based on City/Category matrices.</li>
+            <li><strong>Action:</strong> <code>axx_submit_rating</code> - Executes "Stoner Math" weighting community votes vs Google ratings.</li>
+            <li><strong>Action:</strong> <code>axx_track_interaction</code> - Silently increments <code>listing_views</code> or <code>outbound_clicks</code>.</li>
+            <li><strong>Action:</strong> <code>axx_process_business_submission</code> - Receives frontend modal form data and creates a <code>pending</code> listing post.</li>
+            <li><strong>Action:</strong> <code>axx_set_claim_session</code> - Verifies tokenized claim links and locks the target listing ID into the WooCommerce checkout session.</li>
+            <li><strong>Action:</strong> <code>axx_empty_cart_for_saas</code> - Natively dumps the user's cart and injects the selected subscription product to guarantee a clean, 1-item SaaS checkout free of WooCommerce React block conflicts.</li>
+            <li><strong>Action:</strong> <code>axx_request_profile_update</code> - Authenticates the listing owner's email and securely generates an internal <code>axx_dir_ticket</code> (Update Request) for the concierge team.</li>
+        </ul>
+
+        <h2 id="math">5. The "Stoner Math" Algorithm</h2>
+        <p>The directory calculates a proprietary dual-rating to create psychological urgency. It heavily weights community votes against the baseline Google rating to give the community outsized authority without completely erasing historical scraped data.</p>
+        <div class="callout">
+            <strong>The Formula (Executed in <code>rating-math.php</code>):</strong><br>
+            <code>$as_rating = ( ( $weight * $as_average ) + $g_rating ) / ( $weight + 1 );</code>
+        </div>
+
+        <h2 id="matrix">6. Scraper Matrix</h2>
+        <p>Instead of hardcoding targets in Python, WordPress manages the queue. The <code>/wp-json/axx/v1/next-scrape-target</code> REST endpoint loops through all defined Keywords and <code>directory_locations</code>, checks a timestamp log, and returns the oldest "City, State + Keyword" combination to the scraper.</p>
+
+        <h2 id="dunning">7. The Automated Dunning & Renewal Engine</h2>
+        <p>To bypass the need for expensive third-party subscription plugins, the Directory manages its own custom dunning cycle via <code>Axxanoid_Directory_Cron</code>.</p>
+        <ul>
+            <li><strong>The Trigger:</strong> A daily scheduled event queries all listings where <code>listing_status = Premium</code>.</li>
+            <li><strong>The Logic:</strong> It calculates the difference between today and the <code>premium_expiration_date</code>.</li>
+            <li><strong>The Action:</strong> At the 10-day and 2-day marks, it fires <code>wp_mail()</code> to the <code>contact_email</code>. It compiles scarcity copy from the Settings tab, injecting dynamic variables like their analytics (views/clicks) and their <code>locked_in_price</code>.</li>
+            <li><strong>The Cart Bypass:</strong> The email contains a direct WooCommerce bypass link (<code>/checkout/?add-to-cart={locked_in_product_id}</code>). This allows clients to retain legacy/grandfathered pricing tiers seamlessly.</li>
+        </ul>
+
+        <hr>
+        <p><small>Axxanoid Directory - &copy; 2026 Axxanoid Studios LLC | Built for averagestoner.com</small></p>
+    </div>
+</body>
+</html>
